@@ -48,12 +48,16 @@ The specialist keeps ownership while the lab checks its source details or the cl
 
 As a clinic staff member, I want a finalized external lab result to appear on the correct patient's chart so I can review it without re-entering it.
 
-| ID | Given | Expected outcome |
-| --- | --- | --- |
-| LAB-01 | A valid final result matches exactly one existing test patient | The chart for that patient ID shows one result with the same test, value, unit, and final status as the message. No other chart receives it. |
-| LAB-02 | A valid result matches zero patients or matches multiple patients | Check each case separately. The system records the corresponding reason, routes the hold to the patient identity specialist, and posts the result to no chart. |
-| LAB-03 | The lab resends the identical message after successful delivery | The matched chart still shows one result with the original values. |
-| LAB-04 | A final result matches one patient and lacks the required unit | The system records the missing unit, routes the hold to the interface team, and posts the result to no chart. |
+Each scenario uses fictional test records. A patient match uses both the identifier and its issuing organization. Compare the test charts before and after delivery to see whether the message added a result.
+
+| Requirement and scenario | Given | When | Expected outcome |
+| --- | --- | --- | --- |
+| LAB-01 · First delivery | Exactly one chart matches. The lab's final report gives an HbA1c of 6.8%. | The clinic receives the valid message for the first time. | The matched chart gains one HbA1c result with value 6.8, unit %, and final status. Every other chart keeps its prior result count. |
+| LAB-02 · No match | A chart has the same identifier but a different issuer. No chart matches both. | The clinic receives an otherwise valid result. | The hold records zero matches and routes to the patient identity specialist. No chart gains a result. |
+| LAB-02 · Multiple matches | Two test charts share the identifier and issuer. | The clinic receives an otherwise valid result. | The hold records multiple matches and routes to the patient identity specialist. No chart gains a result. |
+| LAB-03 · Exact resend | LAB-01 has succeeded. | The lab sends the identical message a second time. | The matched chart still shows exactly one result from that message, with the original test, value, unit, and status. No other chart gains a result. |
+| LAB-04 · Missing unit | One chart matches and the final HbA1c message contains a numeric value but no unit. | The clinic receives the incomplete message. | The hold identifies the missing unit and routes to the clinic's interface team. No chart gains a result. |
+| LAB-04 · Invalid value | One chart matches and the HbA1c message gives the value as “unknown” with unit %. | The clinic receives the message. | The hold identifies the nonnumeric measurement and routes to the clinic's interface team. No chart gains a result. |
 
 ## Questions for discovery
 
