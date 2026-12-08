@@ -1,0 +1,348 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  id="Definitions_ProposedLabWorkflow" targetNamespace="https://example.org/fhir-lab-results/bpmn">
+
+  <bpmn:message id="Message_FinalLabResult" name="Final HbA1c result (HL7 v2)" />
+
+  <bpmn:collaboration id="Collaboration_ProposedLabWorkflow">
+    <bpmn:participant id="Participant_ExternalLab" name="External lab" processRef="Process_ExternalLab" />
+    <bpmn:participant id="Participant_Clinic" name="Clinic" processRef="Process_Clinic" />
+    <bpmn:messageFlow id="MessageFlow_FinalLabResult"
+      sourceRef="Task_SendLabResult" targetRef="Start_ClinicMessage" messageRef="Message_FinalLabResult" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_ExternalLab" name="Send external lab result" isExecutable="false">
+    <bpmn:startEvent id="Start_LabResult" name="HbA1c result ready">
+      <bpmn:outgoing>Flow_LabStart_Finalize</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="Task_FinalizeLabResult" name="Finalize HbA1c result">
+      <bpmn:incoming>Flow_LabStart_Finalize</bpmn:incoming>
+      <bpmn:outgoing>Flow_Finalize_Send</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:sendTask id="Task_SendLabResult" name="Send HL7 v2 message" messageRef="Message_FinalLabResult">
+      <bpmn:incoming>Flow_Finalize_Send</bpmn:incoming>
+      <bpmn:outgoing>Flow_Send_LabEnd</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="End_LabResultSent" name="Message sent">
+      <bpmn:incoming>Flow_Send_LabEnd</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_LabStart_Finalize" sourceRef="Start_LabResult" targetRef="Task_FinalizeLabResult" />
+    <bpmn:sequenceFlow id="Flow_Finalize_Send" sourceRef="Task_FinalizeLabResult" targetRef="Task_SendLabResult" />
+    <bpmn:sequenceFlow id="Flow_Send_LabEnd" sourceRef="Task_SendLabResult" targetRef="End_LabResultSent" />
+  </bpmn:process>
+
+  <bpmn:process id="Process_Clinic" name="Receive external lab result" isExecutable="false">
+    <bpmn:documentation>Proposed workflow for a fictional clinic in a test environment. The process ends at chart availability, recognition of an exact resend, or a recorded hold ready for review. Holding a result does not post it to a chart. Releasing a held result and clinical follow-up are outside this model.</bpmn:documentation>
+    <bpmn:laneSet id="LaneSet_Clinic">
+      <bpmn:lane id="Lane_ReceivingSystem" name="Receiving system">
+        <bpmn:flowNodeRef>Start_ClinicMessage</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_MatchPatient</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_PatientMatches</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_HoldNoMatch</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_HoldMultipleMatches</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_QueueIdentityHold</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ValidateLabFields</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_LabFields</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_QueueInterfaceHold</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_CheckPriorDelivery</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_ExactResend</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_KeepOriginal</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_ResendRecognized</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_TransformToFHIR</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_SaveToMatchedChart</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_ResultAvailable</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_PatientIdentitySpecialist" name="Patient identity specialist">
+        <bpmn:flowNodeRef>End_IdentityHoldReady</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_InterfaceTeam" name="Interface team">
+        <bpmn:flowNodeRef>End_InterfaceHoldReady</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="Start_ClinicMessage" name="Final result received">
+      <bpmn:outgoing>Flow_Message_Match</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_FinalLabResult" messageRef="Message_FinalLabResult" />
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Task_MatchPatient" name="Match patient identifier and issuer">
+      <bpmn:incoming>Flow_Message_Match</bpmn:incoming>
+      <bpmn:outgoing>Flow_Match_Count</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_PatientMatches" name="Patient matches?" gatewayDirection="Diverging">
+      <bpmn:incoming>Flow_Match_Count</bpmn:incoming>
+      <bpmn:outgoing>Flow_Patient_Zero</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Patient_Multiple</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Patient_One</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_HoldNoMatch" name="Record hold for zero matches">
+      <bpmn:documentation>LAB-02: Record that the patient identifier and issuer match no existing patient. Do not write to a chart.</bpmn:documentation>
+      <bpmn:incoming>Flow_Patient_Zero</bpmn:incoming>
+      <bpmn:outgoing>Flow_Zero_IdentityQueue</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_HoldMultipleMatches" name="Record hold for multiple matches">
+      <bpmn:documentation>LAB-02: Record that the patient identifier and issuer match more than one existing patient. Do not write to a chart.</bpmn:documentation>
+      <bpmn:incoming>Flow_Patient_Multiple</bpmn:incoming>
+      <bpmn:outgoing>Flow_Multiple_IdentityQueue</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_QueueIdentityHold" name="Queue hold for identity specialist">
+      <bpmn:incoming>Flow_Zero_IdentityQueue</bpmn:incoming>
+      <bpmn:incoming>Flow_Multiple_IdentityQueue</bpmn:incoming>
+      <bpmn:outgoing>Flow_IdentityQueue_Ready</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_IdentityHoldReady" name="Identity hold ready for review">
+      <bpmn:documentation>The patient identity specialist owns review. The result stays off every chart. The review and any future release are outside this process.</bpmn:documentation>
+      <bpmn:incoming>Flow_IdentityQueue_Ready</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:serviceTask id="Task_ValidateLabFields" name="Validate required lab fields">
+      <bpmn:documentation>Check the test, numeric value, required unit, and final result status.</bpmn:documentation>
+      <bpmn:incoming>Flow_Patient_One</bpmn:incoming>
+      <bpmn:outgoing>Flow_Validate_Fields</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_LabFields" name="Fields valid?" gatewayDirection="Diverging">
+      <bpmn:incoming>Flow_Validate_Fields</bpmn:incoming>
+      <bpmn:outgoing>Flow_Fields_Invalid</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Fields_Valid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_QueueInterfaceHold" name="Record issue and queue interface hold">
+      <bpmn:documentation>LAB-04: Record the missing or invalid field, such as a missing unit or nonnumeric value. Route the held result to the clinic interface team. Do not write to a chart.</bpmn:documentation>
+      <bpmn:incoming>Flow_Fields_Invalid</bpmn:incoming>
+      <bpmn:outgoing>Flow_InterfaceQueue_Ready</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_InterfaceHoldReady" name="Interface hold ready for review">
+      <bpmn:documentation>The clinic interface team owns review. The result stays off the chart. The review and any future release are outside this process.</bpmn:documentation>
+      <bpmn:incoming>Flow_InterfaceQueue_Ready</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:serviceTask id="Task_CheckPriorDelivery" name="Check for prior successful delivery">
+      <bpmn:documentation>Check whether this exact HL7 v2 message was previously delivered successfully.</bpmn:documentation>
+      <bpmn:incoming>Flow_Fields_Valid</bpmn:incoming>
+      <bpmn:outgoing>Flow_Check_Resend</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_ExactResend" name="Exact resend?" gatewayDirection="Diverging">
+      <bpmn:incoming>Flow_Check_Resend</bpmn:incoming>
+      <bpmn:outgoing>Flow_Resend_Yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Resend_New</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="Task_KeepOriginal" name="Keep original result without writing again">
+      <bpmn:documentation>LAB-03: The previously delivered result stays on the matched chart with the original values. The resend does not add a chart entry.</bpmn:documentation>
+      <bpmn:incoming>Flow_Resend_Yes</bpmn:incoming>
+      <bpmn:outgoing>Flow_Original_ResendEnd</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="End_ResendRecognized" name="Resend recognized">
+      <bpmn:incoming>Flow_Original_ResendEnd</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Task_TransformToFHIR" name="Create FHIR Observation and DiagnosticReport">
+      <bpmn:documentation>Map the measurement to an Observation and link it from a DiagnosticReport. Carry forward the matched patient, test, value, unit, and final result status.</bpmn:documentation>
+      <bpmn:incoming>Flow_Resend_New</bpmn:incoming>
+      <bpmn:outgoing>Flow_FHIR_Save</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_SaveToMatchedChart" name="Save once to matched patient chart">
+      <bpmn:documentation>LAB-01: The result is available once on the uniquely matched patient’s test chart. No other chart receives it.</bpmn:documentation>
+      <bpmn:incoming>Flow_FHIR_Save</bpmn:incoming>
+      <bpmn:outgoing>Flow_Save_Available</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_ResultAvailable" name="Result available on matched chart">
+      <bpmn:incoming>Flow_Save_Available</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_Message_Match" sourceRef="Start_ClinicMessage" targetRef="Task_MatchPatient" />
+    <bpmn:sequenceFlow id="Flow_Match_Count" sourceRef="Task_MatchPatient" targetRef="Gateway_PatientMatches" />
+    <bpmn:sequenceFlow id="Flow_Patient_Zero" name="Zero" sourceRef="Gateway_PatientMatches" targetRef="Task_HoldNoMatch" />
+    <bpmn:sequenceFlow id="Flow_Patient_Multiple" name="Multiple" sourceRef="Gateway_PatientMatches" targetRef="Task_HoldMultipleMatches" />
+    <bpmn:sequenceFlow id="Flow_Patient_One" name="One" sourceRef="Gateway_PatientMatches" targetRef="Task_ValidateLabFields" />
+    <bpmn:sequenceFlow id="Flow_Zero_IdentityQueue" sourceRef="Task_HoldNoMatch" targetRef="Task_QueueIdentityHold" />
+    <bpmn:sequenceFlow id="Flow_Multiple_IdentityQueue" sourceRef="Task_HoldMultipleMatches" targetRef="Task_QueueIdentityHold" />
+    <bpmn:sequenceFlow id="Flow_IdentityQueue_Ready" sourceRef="Task_QueueIdentityHold" targetRef="End_IdentityHoldReady" />
+    <bpmn:sequenceFlow id="Flow_Validate_Fields" sourceRef="Task_ValidateLabFields" targetRef="Gateway_LabFields" />
+    <bpmn:sequenceFlow id="Flow_Fields_Invalid" name="Missing or invalid" sourceRef="Gateway_LabFields" targetRef="Task_QueueInterfaceHold" />
+    <bpmn:sequenceFlow id="Flow_Fields_Valid" name="Valid" sourceRef="Gateway_LabFields" targetRef="Task_CheckPriorDelivery" />
+    <bpmn:sequenceFlow id="Flow_InterfaceQueue_Ready" sourceRef="Task_QueueInterfaceHold" targetRef="End_InterfaceHoldReady" />
+    <bpmn:sequenceFlow id="Flow_Check_Resend" sourceRef="Task_CheckPriorDelivery" targetRef="Gateway_ExactResend" />
+    <bpmn:sequenceFlow id="Flow_Resend_Yes" name="Yes" sourceRef="Gateway_ExactResend" targetRef="Task_KeepOriginal" />
+    <bpmn:sequenceFlow id="Flow_Resend_New" name="First delivery" sourceRef="Gateway_ExactResend" targetRef="Task_TransformToFHIR" />
+    <bpmn:sequenceFlow id="Flow_Original_ResendEnd" sourceRef="Task_KeepOriginal" targetRef="End_ResendRecognized" />
+    <bpmn:sequenceFlow id="Flow_FHIR_Save" sourceRef="Task_TransformToFHIR" targetRef="Task_SaveToMatchedChart" />
+    <bpmn:sequenceFlow id="Flow_Save_Available" sourceRef="Task_SaveToMatchedChart" targetRef="End_ResultAvailable" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_ProposedLabWorkflow">
+    <bpmndi:BPMNPlane id="BPMNPlane_ProposedLabWorkflow" bpmnElement="Collaboration_ProposedLabWorkflow">
+      <bpmndi:BPMNShape id="Participant_ExternalLab_di" bpmnElement="Participant_ExternalLab" isHorizontal="true">
+        <dc:Bounds x="36" y="24" width="764" height="154" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_Clinic_di" bpmnElement="Participant_Clinic" isHorizontal="true">
+        <dc:Bounds x="36" y="230" width="1738" height="642" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_ReceivingSystem_di" bpmnElement="Lane_ReceivingSystem" isHorizontal="true">
+        <dc:Bounds x="66" y="230" width="1708" height="420" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_PatientIdentitySpecialist_di" bpmnElement="Lane_PatientIdentitySpecialist" isHorizontal="true">
+        <dc:Bounds x="66" y="650" width="1708" height="111" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_InterfaceTeam_di" bpmnElement="Lane_InterfaceTeam" isHorizontal="true">
+        <dc:Bounds x="66" y="761" width="1708" height="111" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Start_LabResult_di" bpmnElement="Start_LabResult">
+        <dc:Bounds x="111" y="84" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="79" y="126" width="100" height="28" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_FinalizeLabResult_di" bpmnElement="Task_FinalizeLabResult">
+        <dc:Bounds x="211" y="66" width="177" height="72" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_SendLabResult_di" bpmnElement="Task_SendLabResult">
+        <dc:Bounds x="457" y="66" width="180" height="72" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_LabResultSent_di" bpmnElement="End_LabResultSent">
+        <dc:Bounds x="707" y="84" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="680" y="126" width="90" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_ClinicMessage_di" bpmnElement="Start_ClinicMessage">
+        <dc:Bounds x="111" y="367" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="93" y="413" width="72" height="28" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_MatchPatient_di" bpmnElement="Task_MatchPatient">
+        <dc:Bounds x="193" y="347" width="173" height="76" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_PatientMatches_di" bpmnElement="Gateway_PatientMatches" isMarkerVisible="true">
+        <dc:Bounds x="418" y="360" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="390" y="331" width="106" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_HoldNoMatch_di" bpmnElement="Task_HoldNoMatch">
+        <dc:Bounds x="200" y="474" width="174" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_HoldMultipleMatches_di" bpmnElement="Task_HoldMultipleMatches">
+        <dc:Bounds x="465" y="474" width="174" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_QueueIdentityHold_di" bpmnElement="Task_QueueIdentityHold">
+        <dc:Bounds x="329" y="574" width="200" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_IdentityHoldReady_di" bpmnElement="End_IdentityHoldReady">
+        <dc:Bounds x="411" y="672" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="364" y="715" width="130" height="28" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ValidateLabFields_di" bpmnElement="Task_ValidateLabFields">
+        <dc:Bounds x="535" y="347" width="173" height="76" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_LabFields_di" bpmnElement="Gateway_LabFields" isMarkerVisible="true">
+        <dc:Bounds x="763" y="360" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="750" y="331" width="76" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_QueueInterfaceHold_di" bpmnElement="Task_QueueInterfaceHold">
+        <dc:Bounds x="698" y="474" width="180" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_InterfaceHoldReady_di" bpmnElement="End_InterfaceHoldReady">
+        <dc:Bounds x="770" y="785" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="718" y="829" width="140" height="28" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CheckPriorDelivery_di" bpmnElement="Task_CheckPriorDelivery">
+        <dc:Bounds x="867" y="347" width="177" height="76" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_ExactResend_di" bpmnElement="Gateway_ExactResend" isMarkerVisible="true">
+        <dc:Bounds x="1094" y="360" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1074" y="425" width="90" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_KeepOriginal_di" bpmnElement="Task_KeepOriginal">
+        <dc:Bounds x="1202" y="244" width="173" height="76" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_ResendRecognized_di" bpmnElement="End_ResendRecognized">
+        <dc:Bounds x="1440" y="264" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1410" y="307" width="96" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_TransformToFHIR_di" bpmnElement="Task_TransformToFHIR">
+        <dc:Bounds x="1232" y="347" width="183" height="76" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_SaveToMatchedChart_di" bpmnElement="Task_SaveToMatchedChart">
+        <dc:Bounds x="1468" y="347" width="171" height="76" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_ResultAvailable_di" bpmnElement="End_ResultAvailable">
+        <dc:Bounds x="1693" y="367" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1661" y="413" width="100" height="28" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="MessageFlow_FinalLabResult_di" bpmnElement="MessageFlow_FinalLabResult">
+        <di:waypoint x="547" y="138" />
+        <di:waypoint x="547" y="186" />
+        <di:waypoint x="129" y="186" />
+        <di:waypoint x="129" y="367" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_LabStart_Finalize_di" bpmnElement="Flow_LabStart_Finalize">
+        <di:waypoint x="147" y="102" /><di:waypoint x="211" y="102" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Finalize_Send_di" bpmnElement="Flow_Finalize_Send">
+        <di:waypoint x="388" y="102" /><di:waypoint x="457" y="102" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Send_LabEnd_di" bpmnElement="Flow_Send_LabEnd">
+        <di:waypoint x="637" y="102" /><di:waypoint x="707" y="102" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Message_Match_di" bpmnElement="Flow_Message_Match">
+        <di:waypoint x="147" y="385" /><di:waypoint x="193" y="385" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Match_Count_di" bpmnElement="Flow_Match_Count">
+        <di:waypoint x="366" y="385" /><di:waypoint x="418" y="385" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Patient_Zero_di" bpmnElement="Flow_Patient_Zero">
+        <di:waypoint x="431" y="398" /><di:waypoint x="431" y="444" />
+        <di:waypoint x="287" y="444" /><di:waypoint x="287" y="474" />
+        <bpmndi:BPMNLabel><dc:Bounds x="329" y="428" width="40" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Patient_Multiple_di" bpmnElement="Flow_Patient_Multiple">
+        <di:waypoint x="455" y="398" /><di:waypoint x="455" y="444" />
+        <di:waypoint x="552" y="444" /><di:waypoint x="552" y="474" />
+        <bpmndi:BPMNLabel><dc:Bounds x="472" y="428" width="60" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Patient_One_di" bpmnElement="Flow_Patient_One">
+        <di:waypoint x="468" y="385" /><di:waypoint x="535" y="385" />
+        <bpmndi:BPMNLabel><dc:Bounds x="483" y="368" width="34" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Zero_IdentityQueue_di" bpmnElement="Flow_Zero_IdentityQueue">
+        <di:waypoint x="287" y="544" /><di:waypoint x="287" y="604" /><di:waypoint x="329" y="604" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Multiple_IdentityQueue_di" bpmnElement="Flow_Multiple_IdentityQueue">
+        <di:waypoint x="552" y="544" /><di:waypoint x="552" y="604" /><di:waypoint x="529" y="604" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_IdentityQueue_Ready_di" bpmnElement="Flow_IdentityQueue_Ready">
+        <di:waypoint x="429" y="634" /><di:waypoint x="429" y="672" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Validate_Fields_di" bpmnElement="Flow_Validate_Fields">
+        <di:waypoint x="708" y="385" /><di:waypoint x="763" y="385" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Fields_Invalid_di" bpmnElement="Flow_Fields_Invalid">
+        <di:waypoint x="788" y="410" /><di:waypoint x="788" y="474" />
+        <bpmndi:BPMNLabel><dc:Bounds x="801" y="435" width="92" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Fields_Valid_di" bpmnElement="Flow_Fields_Valid">
+        <di:waypoint x="813" y="385" /><di:waypoint x="867" y="385" />
+        <bpmndi:BPMNLabel><dc:Bounds x="819" y="368" width="42" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_InterfaceQueue_Ready_di" bpmnElement="Flow_InterfaceQueue_Ready">
+        <di:waypoint x="788" y="544" /><di:waypoint x="788" y="785" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Check_Resend_di" bpmnElement="Flow_Check_Resend">
+        <di:waypoint x="1044" y="385" /><di:waypoint x="1094" y="385" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Resend_Yes_di" bpmnElement="Flow_Resend_Yes">
+        <di:waypoint x="1119" y="360" /><di:waypoint x="1119" y="282" /><di:waypoint x="1202" y="282" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1141" y="265" width="40" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Resend_New_di" bpmnElement="Flow_Resend_New">
+        <di:waypoint x="1144" y="385" /><di:waypoint x="1232" y="385" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1152" y="368" width="70" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Original_ResendEnd_di" bpmnElement="Flow_Original_ResendEnd">
+        <di:waypoint x="1375" y="282" /><di:waypoint x="1440" y="282" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FHIR_Save_di" bpmnElement="Flow_FHIR_Save">
+        <di:waypoint x="1415" y="385" /><di:waypoint x="1468" y="385" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Save_Available_di" bpmnElement="Flow_Save_Available">
+        <di:waypoint x="1639" y="385" /><di:waypoint x="1693" y="385" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
