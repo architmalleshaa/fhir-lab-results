@@ -4,9 +4,19 @@
 
 In this fictional U.S. clinic, staff receive reports from an external lab, look up the patient, and enter the result into the clinic's electronic health record. The clinic wants to reduce re-entry and make the result available on the correct chart.
 
-This portfolio project follows one finalized HbA1c blood test result sent from one external lab to one clinic. The exchange uses fictional patients and results in a test environment. The current workflow and staff responsibilities are assumptions to review with the roles below.
+## Project scope
+
+The exchange begins when one outside lab sends one final HbA1c result to the clinic in an HL7 v2 message. All patient records, identifiers, messages, and results are fictional. The exchange runs in a test environment.
+
+- **Successful delivery.** When the patient identifier and its issuer match exactly one existing clinic patient and the result data are valid, the receiving system maps the result to FHIR. The measurement appears on that patient's test chart with the same test, value, unit, and final status as the lab message.
+- **Held result.** If the clinic finds zero or multiple patient matches, or required data are missing or invalid, the system records the reason and holds the result for review. It does not post the result to any chart.
+- **Exact resend.** If the lab sends the identical message again after successful delivery, the chart still shows one result.
+
+The demo ends when the result is available on the chart or the system has recorded a hold for staff review. Ordering the test, creating a new patient chart, and clinical follow-up are outside the scope of this exchange.
 
 ## Current workflow
+
+The current workflow and staff responsibilities are assumptions to review with the roles below.
 
 1. The lab finalizes and sends the report.
 2. Clinic staff identify the patient and enter the result into the chart.
