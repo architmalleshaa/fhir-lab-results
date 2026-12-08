@@ -35,7 +35,14 @@ FHIR is a standard for exchanging healthcare information. In this workflow, a FH
 
 ### Who reviews a patient identity hold
 
-The clinic's patient identity specialist reviews the identifier and its issuer against the clinic's registration records. The specialist uses the name and date of birth, when available, as supporting details. If the records conflict or the identifier needs correction, the specialist asks the lab to verify the source details through the clinic's approved channel. The result stays on hold until the clinic can verify one existing chart. This ownership decision describes the fictional clinic. [Federal SAFER Guide on patient identification](https://healthit.gov/resources/2025-safer-guide-patient-identification/)
+In this fictional clinic, the **patient identity specialist** owns each held result with zero or multiple patient matches. The hold reason tells the specialist where to start.
+
+| Hold reason | What the specialist checks |
+| --- | --- |
+| No matching chart | Compare the identifier and its issuing organization on the lab message with the clinic's registration records. If either detail is missing or conflicts with the clinic's records, ask the lab to confirm what it sent. |
+| Multiple matching charts | Review the registration records that share the identifier and issuer. Compare the name and date of birth, when available, as supporting details. If more than one chart remains plausible, keep the hold open. |
+
+The specialist keeps ownership while the lab checks its source details or the clinic's interface team checks how the receiving system read the message. The result stays off every chart during review. The demo ends at the documented hold. For background on patient matching, see the [federal SAFER Guide on patient identification](https://healthit.gov/resources/2025-safer-guide-patient-identification/).
 
 ## First user story and acceptance criteria
 
