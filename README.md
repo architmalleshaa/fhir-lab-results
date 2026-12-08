@@ -44,6 +44,17 @@ In this fictional clinic, the **patient identity specialist** owns each held res
 
 The specialist keeps ownership while the lab checks its source details or the clinic's interface team checks how the receiving system read the message. The result stays off every chart during review. The demo ends at the documented hold. For background on patient matching, see the [federal SAFER Guide on patient identification](https://healthit.gov/resources/2025-safer-guide-patient-identification/).
 
+## Workflow diagrams
+
+Open a preview to zoom in, or download the editable file to inspect it in a BPMN modeler.
+
+| Model | Preview | Editable BPMN |
+| --- | --- | --- |
+| Current manual workflow | [View diagram](docs/workflows/current-workflow.png) | [Download BPMN](docs/workflows/current-workflow.bpmn) |
+| Proposed HL7 v2-to-FHIR exchange | [View diagram](docs/workflows/proposed-workflow.png) | [Download BPMN](docs/workflows/proposed-workflow.bpmn) |
+
+[Roles and handoffs](docs/workflows/roles-and-handoffs.md) · [Workflow review and acceptance criteria mapping](docs/workflows/workflow-review.md)
+
 ## First user story and acceptance criteria
 
 As a clinic staff member, I want a finalized external lab result to appear on the correct patient's chart so I can review it without re-entering it.
