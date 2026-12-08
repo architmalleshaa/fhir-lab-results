@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_CurrentLabWorkflow"
+                  targetNamespace="https://example.org/fhir-lab-results/bpmn">
+  <bpmn:message id="Message_FinalLabReport" name="Finalized HbA1c report" />
+
+  <bpmn:collaboration id="Collaboration_CurrentLabWorkflow" name="Current external lab results workflow">
+    <bpmn:participant id="Participant_ExternalLab" name="External lab" processRef="Process_ExternalLab" />
+    <bpmn:participant id="Participant_Clinic" name="Clinic" processRef="Process_Clinic" />
+    <bpmn:messageFlow id="MessageFlow_LabReport"
+                      sourceRef="Task_SendReport" targetRef="Event_ReportReceived" messageRef="Message_FinalLabReport" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_ExternalLab" name="Finalize and send the lab report" isExecutable="false">
+    <bpmn:startEvent id="Event_LabResultReady" name="Lab result ready">
+      <bpmn:outgoing>Flow_LabReadyToFinalize</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="Task_FinalizeResult" name="Finalize HbA1c result">
+      <bpmn:incoming>Flow_LabReadyToFinalize</bpmn:incoming>
+      <bpmn:outgoing>Flow_FinalizeToSend</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:sendTask id="Task_SendReport" name="Send finalized report" messageRef="Message_FinalLabReport">
+      <bpmn:incoming>Flow_FinalizeToSend</bpmn:incoming>
+      <bpmn:outgoing>Flow_SendToLabEnd</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="Event_ReportSent" name="Report sent">
+      <bpmn:incoming>Flow_SendToLabEnd</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_LabReadyToFinalize" sourceRef="Event_LabResultReady" targetRef="Task_FinalizeResult" />
+    <bpmn:sequenceFlow id="Flow_FinalizeToSend" sourceRef="Task_FinalizeResult" targetRef="Task_SendReport" />
+    <bpmn:sequenceFlow id="Flow_SendToLabEnd" sourceRef="Task_SendReport" targetRef="Event_ReportSent" />
+  </bpmn:process>
+
+  <bpmn:process id="Process_Clinic" name="Identify the patient and enter the lab result" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Clinic">
+      <bpmn:lane id="Lane_ClinicStaff" name="Clinic staff">
+        <bpmn:flowNodeRef>Event_ReportReceived</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ComparePatientDetails</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_ChartIdentified</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_EnterResult</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_SetReportAside</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_NoChartEntry</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Clinician" name="Clinician">
+        <bpmn:flowNodeRef>Event_ResultAvailable</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Event_ReportReceived" name="Report received">
+      <bpmn:outgoing>Flow_ReceiveToCompare</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageDefinition_ReportReceived" messageRef="Message_FinalLabReport" />
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_ComparePatientDetails" name="Compare patient details with registration records">
+      <bpmn:incoming>Flow_ReceiveToCompare</bpmn:incoming>
+      <bpmn:outgoing>Flow_CompareToDecision</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_ChartIdentified" name="One existing chart identified?"
+                           gatewayDirection="Diverging" default="Flow_NoUniqueChart">
+      <bpmn:incoming>Flow_CompareToDecision</bpmn:incoming>
+      <bpmn:outgoing>Flow_OneChart</bpmn:outgoing>
+      <bpmn:outgoing>Flow_NoUniqueChart</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_EnterResult" name="Open chart, enter test name, value, unit and final status, and save">
+      <bpmn:incoming>Flow_OneChart</bpmn:incoming>
+      <bpmn:outgoing>Flow_SaveToAvailable</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:manualTask id="Task_SetReportAside" name="Set report aside for review">
+      <bpmn:incoming>Flow_NoUniqueChart</bpmn:incoming>
+      <bpmn:outgoing>Flow_HoldToNoEntry</bpmn:outgoing>
+    </bpmn:manualTask>
+    <bpmn:endEvent id="Event_NoChartEntry" name="No entry on chart">
+      <bpmn:incoming>Flow_HoldToNoEntry</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="Event_ResultAvailable" name="Result available on chart">
+      <bpmn:incoming>Flow_SaveToAvailable</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_ReceiveToCompare" sourceRef="Event_ReportReceived" targetRef="Task_ComparePatientDetails" />
+    <bpmn:sequenceFlow id="Flow_CompareToDecision" sourceRef="Task_ComparePatientDetails" targetRef="Gateway_ChartIdentified" />
+    <bpmn:sequenceFlow id="Flow_OneChart" name="One chart" sourceRef="Gateway_ChartIdentified" targetRef="Task_EnterResult" />
+    <bpmn:sequenceFlow id="Flow_NoUniqueChart" name="No unique chart"
+                       sourceRef="Gateway_ChartIdentified" targetRef="Task_SetReportAside" />
+    <bpmn:sequenceFlow id="Flow_SaveToAvailable" sourceRef="Task_EnterResult" targetRef="Event_ResultAvailable" />
+    <bpmn:sequenceFlow id="Flow_HoldToNoEntry" sourceRef="Task_SetReportAside" targetRef="Event_NoChartEntry" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="Diagram_CurrentLabWorkflow" name="Current external lab results workflow">
+    <bpmndi:BPMNPlane id="Plane_CurrentLabWorkflow" bpmnElement="Collaboration_CurrentLabWorkflow">
+      <bpmndi:BPMNShape id="Shape_ExternalLab" bpmnElement="Participant_ExternalLab" isHorizontal="true">
+        <dc:Bounds x="100" y="64" width="540" height="140" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Clinic" bpmnElement="Participant_Clinic" isHorizontal="true">
+        <dc:Bounds x="100" y="272" width="1170" height="374" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_ClinicStaff" bpmnElement="Lane_ClinicStaff" isHorizontal="true">
+        <dc:Bounds x="130" y="272" width="1140" height="254" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Clinician" bpmnElement="Lane_Clinician" isHorizontal="true">
+        <dc:Bounds x="130" y="526" width="1140" height="120" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Shape_LabResultReady" bpmnElement="Event_LabResultReady">
+        <dc:Bounds x="176" y="118" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="150" y="160" width="88" height="16" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_FinalizeResult" bpmnElement="Task_FinalizeResult">
+        <dc:Bounds x="252" y="100" width="130" height="72" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_SendReport" bpmnElement="Task_SendReport">
+        <dc:Bounds x="426" y="100" width="124" height="72" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_ReportSent" bpmnElement="Event_ReportSent">
+        <dc:Bounds x="588" y="118" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="567" y="160" width="78" height="16" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_ReportReceived" bpmnElement="Event_ReportReceived">
+        <dc:Bounds x="176" y="332" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="151" y="375" width="86" height="16" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_ComparePatientDetails" bpmnElement="Task_ComparePatientDetails">
+        <dc:Bounds x="258" y="307" width="185" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_ChartIdentified" bpmnElement="Gateway_ChartIdentified" isMarkerVisible="true">
+        <dc:Bounds x="501" y="325" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="456" y="288" width="140" height="32" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_EnterResult" bpmnElement="Task_EnterResult">
+        <dc:Bounds x="640" y="307" width="250" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_SetReportAside" bpmnElement="Task_SetReportAside">
+        <dc:Bounds x="640" y="416" width="250" height="76" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_NoChartEntry" bpmnElement="Event_NoChartEntry">
+        <dc:Bounds x="1014" y="436" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="979" y="479" width="106" height="16" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_ResultAvailable" bpmnElement="Event_ResultAvailable">
+        <dc:Bounds x="1141" y="552" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1102" y="594" width="114" height="32" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="Edge_LabReadyToFinalize" bpmnElement="Flow_LabReadyToFinalize">
+        <di:waypoint x="212" y="136" /><di:waypoint x="252" y="136" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_FinalizeToSend" bpmnElement="Flow_FinalizeToSend">
+        <di:waypoint x="382" y="136" /><di:waypoint x="426" y="136" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SendToLabEnd" bpmnElement="Flow_SendToLabEnd">
+        <di:waypoint x="550" y="136" /><di:waypoint x="588" y="136" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_LabReport" bpmnElement="MessageFlow_LabReport">
+        <di:waypoint x="488" y="172" /><di:waypoint x="488" y="237" />
+        <di:waypoint x="194" y="237" /><di:waypoint x="194" y="332" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_ReceiveToCompare" bpmnElement="Flow_ReceiveToCompare">
+        <di:waypoint x="212" y="350" /><di:waypoint x="258" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_CompareToDecision" bpmnElement="Flow_CompareToDecision">
+        <di:waypoint x="443" y="350" /><di:waypoint x="501" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_OneChart" bpmnElement="Flow_OneChart">
+        <di:waypoint x="551" y="350" /><di:waypoint x="640" y="350" />
+        <bpmndi:BPMNLabel><dc:Bounds x="565" y="328" width="62" height="16" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_NoUniqueChart" bpmnElement="Flow_NoUniqueChart">
+        <di:waypoint x="526" y="375" /><di:waypoint x="526" y="454" /><di:waypoint x="640" y="454" />
+        <bpmndi:BPMNLabel><dc:Bounds x="540" y="432" width="87" height="16" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SaveToAvailable" bpmnElement="Flow_SaveToAvailable">
+        <di:waypoint x="890" y="350" /><di:waypoint x="1159" y="350" /><di:waypoint x="1159" y="552" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_HoldToNoEntry" bpmnElement="Flow_HoldToNoEntry">
+        <di:waypoint x="890" y="454" /><di:waypoint x="1014" y="454" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
