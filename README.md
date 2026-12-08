@@ -18,16 +18,18 @@ The demo ends when the result is available on the chart or the system has record
 
 The current workflow and staff responsibilities are assumptions to review with the roles below.
 
-1. The lab finalizes and sends the report.
-2. Clinic staff identify the patient and enter the result into the chart.
-3. A clinician can review the result once it has been entered.
+1. The outside lab finalizes the HbA1c result and sends the report to the clinic.
+2. A clinic staff member compares the patient details on the report with the clinic's registration records. If they cannot identify one existing chart, they set the report aside for review before entering anything.
+3. Once the chart is identified, the staff member opens it, enters the test name, value, unit, and final status from the report, and saves the entry.
+4. The clinician can now see the result on that patient's chart.
 
 ## Proposed workflow
 
-1. The lab finalizes and sends the result in an HL7 v2 message.
-2. The receiving system uses the patient identifier and the organization that issued it to look for an existing patient.
-3. The system holds results with a missing or ambiguous patient match or invalid data for staff review. It converts valid, uniquely matched results to FHIR records and checks whether the same message was already delivered before saving.
-4. The valid, matched result becomes available under that patient's record in the clinic's test system.
+1. The outside lab sends the final HbA1c result to the clinic in an HL7 v2 message.
+2. The clinic's receiving system looks up the patient using the identifier in the message and the organization that issued it. If it finds zero or multiple matching charts, it records which happened and holds the message for staff review. Nothing is filed on a chart.
+3. With one matching chart, the system checks the result data. If a required value is missing or invalid, such as a missing unit, the system records the specific issue and holds the result for review. Nothing is filed on the matched chart.
+4. For a valid result, the system checks whether it already delivered this exact message. If it did, processing ends with the original result still on the chart.
+5. On first delivery, the system converts the measurement to a FHIR Observation and links it from a DiagnosticReport. The clinician can see the final HbA1c result on the matched patient's test chart.
 
 FHIR is a standard for exchanging healthcare information. In this workflow, a FHIR Observation represents the individual measurement and a DiagnosticReport links to it. See [HL7's explanation of laboratory observations and reports](https://hl7.org/fhir/R4/observation.html) and the [HL7 v2-to-FHIR mapping guide](https://hl7.org/fhir/uv/v2mappings/implementation_considerations.html).
 
