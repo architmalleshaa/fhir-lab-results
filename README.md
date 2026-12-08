@@ -12,7 +12,7 @@ The exchange begins when one outside lab sends one final HbA1c result to the cli
 - **Held result.** If the clinic finds zero or multiple patient matches, or required data are missing or invalid, the system records the reason and holds the result for review. It does not post the result to any chart.
 - **Exact resend.** If the lab sends the identical message again after successful delivery, the chart still shows one result.
 
-The demo ends when the result is available on the chart or the system has recorded a hold for staff review. Ordering the test, creating a new patient chart, and clinical follow-up are outside the scope of this exchange.
+The demo ends when the result is available on the chart, an exact resend is recognized, or a hold is recorded for staff review. Ordering the test, creating a patient chart, correcting a previously delivered result, releasing a held result, and clinical follow-up are outside this demo.
 
 ## Current workflow
 
@@ -26,10 +26,15 @@ The current workflow and staff responsibilities are assumptions to review with t
 
 1. The lab finalizes and sends the result in an HL7 v2 message.
 2. The receiving system uses the patient identifier and the organization that issued it to look for an existing patient.
-3. The system holds results with a missing or ambiguous patient match or invalid data for staff review. It converts valid, uniquely matched results to FHIR records and checks whether the same message was already delivered before saving.
-4. The valid, matched result becomes available under that patient's record in the clinic's test system.
+3. If there are zero or multiple matches, the system records the specific reason and routes the held result to the clinic's patient identity specialist. The result stays off every chart.
+4. If exactly one patient matches, the system checks the result data. It routes a result with missing or invalid data to the clinic's interface team, which supports the connection to the lab. The result stays off the chart.
+5. For a valid, uniquely matched result, the system checks whether the exact message was already delivered. If so, the chart keeps its existing result. Otherwise, the system converts the message to FHIR records and makes the result available on the matched patient's test chart.
 
 FHIR is a standard for exchanging healthcare information. In this workflow, a FHIR Observation represents the individual measurement and a DiagnosticReport links to it. See [HL7's explanation of laboratory observations and reports](https://hl7.org/fhir/R4/observation.html) and the [HL7 v2-to-FHIR mapping guide](https://hl7.org/fhir/uv/v2mappings/implementation_considerations.html).
+
+### Who reviews a patient identity hold
+
+The clinic's patient identity specialist reviews the identifier and its issuer against the clinic's registration records. The specialist uses the name and date of birth, when available, as supporting details. If the records conflict or the identifier needs correction, the specialist asks the lab to verify the source details through the clinic's approved channel. The result stays on hold until the clinic can verify one existing chart. This ownership decision describes the fictional clinic. [Federal SAFER Guide on patient identification](https://healthit.gov/resources/2025-safer-guide-patient-identification/)
 
 ## First user story and acceptance criteria
 
@@ -37,13 +42,13 @@ As a clinic staff member, I want a finalized external lab result to appear on th
 
 | ID | Given | Expected outcome |
 | --- | --- | --- |
-| LAB-01 | A valid final result with exactly one patient match | The test chart shows one result with the same test, value, unit, and final status as the source message. |
-| LAB-02 | A result with zero or multiple patient matches | The system records the reason for the hold and adds the result to no patient chart. |
-| LAB-03 | The lab resends the exact message after successful delivery | The test chart continues to show a single result. |
-| LAB-04 | A result has one patient match but the required unit is missing | The system records the validation issue and keeps the incomplete result off the chart. |
+| LAB-01 | A valid final result matches exactly one existing test patient | The chart for that patient ID shows one result with the same test, value, unit, and final status as the message. No other chart receives it. |
+| LAB-02 | A valid result matches zero patients or matches multiple patients | Check each case separately. The system records the corresponding reason, routes the hold to the patient identity specialist, and posts the result to no chart. |
+| LAB-03 | The lab resends the identical message after successful delivery | The matched chart still shows one result with the original values. |
+| LAB-04 | A final result matches one patient and lacks the required unit | The system records the missing unit, routes the hold to the interface team, and posts the result to no chart. |
 
 ## Questions for discovery
 
-- **Clinic operations.** Who owns the held results and decides when they can be released?
+- **Clinic operations.** What evidence and approval would be required before releasing a held result in a future workflow?
 - **Lab interface team.** Who issues the patient ID, and what value identifies that issuer in the message?
 - **Receiving system team.** How can we verify that a stored result is available under the same patient record used for the match?
