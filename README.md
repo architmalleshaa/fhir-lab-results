@@ -18,9 +18,10 @@ The demo ends when the result is available on the chart, an exact resend is reco
 
 The current workflow and staff responsibilities are assumptions to review with the roles below.
 
-1. The lab finalizes and sends the report.
-2. Clinic staff identify the patient and enter the result into the chart.
-3. A clinician can review the result once it has been entered.
+1. The outside lab finalizes the HbA1c result and sends the report to the clinic.
+2. A clinic staff member compares the patient details on the report with the clinic's registration records. If they cannot identify one existing chart, they set the report aside for review before entering anything.
+3. Once the chart is identified, the staff member opens it, enters the test name, value, unit, and final status from the report, and saves the entry.
+4. The clinician can now see the result on that patient's chart.
 
 ## Proposed workflow
 
