@@ -55,6 +55,10 @@ Open a preview to zoom in, or download the editable file to inspect it in a BPMN
 
 [Roles and handoffs](docs/workflows/roles-and-handoffs.md) · [Workflow review and acceptance criteria mapping](docs/workflows/workflow-review.md)
 
+## Message and field mapping
+
+Start with the [annotated HbA1c message](docs/mapping/source-message.md) or [download the HL7 v2.5.1 test input](examples/hl7v2/final-hba1c.hl7).
+
 ## First user story and acceptance criteria
 
 As a clinic staff member, I want a finalized external lab result to appear on the correct patient's chart so I can review it without re-entering it.
