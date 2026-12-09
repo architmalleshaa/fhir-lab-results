@@ -61,6 +61,8 @@ Start with the [annotated HbA1c message](docs/mapping/source-message.md) or [dow
 
 The [identifier mapping](docs/mapping/identifiers.md) shows how Cedar Clinic finds the patient chart and distinguishes an exact resend from a first delivery.
 
+The [clinical result mapping](docs/mapping/clinical-result.md) traces the HbA1c value, unit, statuses, timestamps and chart links into the FHIR R4 measurement and report.
+
 ## First user story and acceptance criteria
 
 As a clinic staff member, I want a finalized external lab result to appear on the correct patient's chart so I can review it without re-entering it.
