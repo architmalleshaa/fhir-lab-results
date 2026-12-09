@@ -59,6 +59,8 @@ Open a preview to zoom in, or download the editable file to inspect it in a BPMN
 
 Start with the [annotated HbA1c message](docs/mapping/source-message.md) or [download the HL7 v2.5.1 test input](examples/hl7v2/final-hba1c.hl7).
 
+The [identifier mapping](docs/mapping/identifiers.md) shows how Cedar Clinic finds the patient chart and distinguishes an exact resend from a first delivery.
+
 ## First user story and acceptance criteria
 
 As a clinic staff member, I want a finalized external lab result to appear on the correct patient's chart so I can review it without re-entering it.
@@ -77,5 +79,5 @@ Each scenario uses fictional test records. A patient match uses both the identif
 ## Questions for discovery
 
 - **Clinic operations.** What evidence and approval would be required before releasing a held result in a future workflow?
-- **Lab interface team.** Who issues the patient ID, and what value identifies that issuer in the message?
+- **Lab interface team (resolved for this case).** Cedar Clinic issues the medical record number. Aster Lab returns its issuer as `CEDARCLINIC` in PID-3.4.1.
 - **Receiving system team.** How can we verify that a stored result is available under the same patient record used for the match?
