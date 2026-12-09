@@ -65,6 +65,10 @@ The [clinical result mapping](docs/mapping/clinical-result.md) traces the HbA1c 
 
 The [worked example](docs/mapping/worked-example.md) follows one delivery into the [expected FHIR R4 records](examples/fhir-r4/expected-final-hba1c.json) and reviews the chart or hold outcome for all six acceptance scenarios.
 
+## Implementation guide
+
+The [percent-unit rule](docs/implementation-guide.md#recording-hba1c-as-a-ucum-percentage) compares two 6.8% examples and explains why the clinic requires a machine-readable UCUM code.
+
 ## First user story and acceptance criteria
 
 As a clinic staff member, I want a finalized external lab result to appear on the correct patient's chart so I can review it without re-entering it.
