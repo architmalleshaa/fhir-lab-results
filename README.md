@@ -63,6 +63,8 @@ The [identifier mapping](docs/mapping/identifiers.md) shows how Cedar Clinic fin
 
 The [clinical result mapping](docs/mapping/clinical-result.md) traces the HbA1c value, unit, statuses, timestamps and chart links into the FHIR R4 measurement and report.
 
+The [worked example](docs/mapping/worked-example.md) follows one delivery into the [expected FHIR R4 records](examples/fhir-r4/expected-final-hba1c.json) and reviews the chart or hold outcome for all six acceptance scenarios.
+
 ## First user story and acceptance criteria
 
 As a clinic staff member, I want a finalized external lab result to appear on the correct patient's chart so I can review it without re-entering it.

@@ -1,0 +1,100 @@
+{
+  "resourceType": "Bundle",
+  "id": "example-final-hba1c",
+  "type": "collection",
+  "entry": [
+    {
+      "fullUrl": "https://example.org/cedar-clinic/fhir/Patient/patient-001",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "patient-001",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR"
+                }
+              ]
+            },
+            "system": "https://example.org/cedar-clinic/mrn",
+            "value": "SYN-01042"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "https://example.org/cedar-clinic/fhir/Observation/obs-a1c-001",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "obs-a1c-001",
+        "status": "final",
+        "category": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                "code": "laboratory"
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "4548-4",
+              "display": "Hemoglobin A1c/Hemoglobin.total in Blood"
+            }
+          ]
+        },
+        "subject": { "reference": "Patient/patient-001" },
+        "effectiveDateTime": "2026-12-09T08:15:00-05:00",
+        "valueQuantity": {
+          "value": 6.8,
+          "unit": "%",
+          "system": "http://unitsofmeasure.org",
+          "code": "%"
+        }
+      }
+    },
+    {
+      "fullUrl": "https://example.org/cedar-clinic/fhir/DiagnosticReport/report-a1c-001",
+      "resource": {
+        "resourceType": "DiagnosticReport",
+        "id": "report-a1c-001",
+        "identifier": [
+          {
+            "system": "https://example.org/aster-lab/accessions",
+            "value": "L-ACC-0001"
+          }
+        ],
+        "status": "final",
+        "category": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+                "code": "CH"
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "4548-4",
+              "display": "Hemoglobin A1c/Hemoglobin.total in Blood"
+            }
+          ]
+        },
+        "subject": { "reference": "Patient/patient-001" },
+        "effectiveDateTime": "2026-12-09T08:15:00-05:00",
+        "issued": "2026-12-09T09:30:00-05:00",
+        "result": [{ "reference": "Observation/obs-a1c-001" }]
+      }
+    }
+  ]
+}
