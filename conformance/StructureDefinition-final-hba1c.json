@@ -1,0 +1,65 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "final-hba1c",
+  "url": "https://example.org/cedar-clinic/fhir/StructureDefinition/final-hba1c",
+  "version": "0.1.0",
+  "name": "FinalHbA1c",
+  "title": "Cedar Clinic Final HbA1c Observation",
+  "status": "draft",
+  "experimental": true,
+  "description": "One final laboratory measurement of HbA1c in blood, reported as a numeric UCUM percentage for the fictional Aster Lab to Cedar Clinic exchange.",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Observation",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Observation",
+  "derivation": "constraint",
+  "differential": {
+    "element": [
+      { "id": "Observation", "path": "Observation" },
+      {
+        "id": "Observation.status",
+        "path": "Observation.status",
+        "fixedCode": "final"
+      },
+      {
+        "id": "Observation.code",
+        "path": "Observation.code",
+        "patternCodeableConcept": {
+          "coding": [{ "system": "http://loinc.org", "code": "4548-4" }]
+        }
+      },
+      {
+        "id": "Observation.value[x]",
+        "path": "Observation.value[x]",
+        "min": 1,
+        "type": [{ "code": "Quantity" }]
+      },
+      {
+        "id": "Observation.value[x].value",
+        "path": "Observation.value[x].value",
+        "min": 1,
+        "constraint": [
+          {
+            "key": "hba1c-1",
+            "severity": "error",
+            "human": "A final HbA1c result must include the measured number.",
+            "expression": "hasValue()"
+          }
+        ]
+      },
+      {
+        "id": "Observation.value[x].system",
+        "path": "Observation.value[x].system",
+        "min": 1,
+        "fixedUri": "http://unitsofmeasure.org"
+      },
+      {
+        "id": "Observation.value[x].code",
+        "path": "Observation.value[x].code",
+        "min": 1,
+        "fixedCode": "%"
+      }
+    ]
+  }
+}
