@@ -17,9 +17,13 @@ In the [Day 3 lab message](../examples/hl7v2/final-hba1c.hl7), OBX-5 supplies th
 }
 ```
 
-A reader sees **6.8%** because the chart can display `value` alongside `unit`. A receiving system checks `system` and `code` to identify the unit consistently. Base FHIR R4 allows the quantity code to be omitted. The clinic's profile makes it mandatory and fixes its value to `%`. [FHIR R4 Quantity](https://hl7.org/fhir/R4/datatypes.html#Quantity)
-
 The profile also requires the lab's measured number in `Observation.valueQuantity.value`. In FHIR R4, a primitive element can carry an extension explaining why its value is missing. Requiring the element alone would allow that case. The clinic's `hba1c-1` rule applies `hasValue()` to the decimal itself. A final result must contain a number, which can be 6.8, 7.2, or another value reported by the lab. [FHIR R4 primitive values](https://hl7.org/fhir/R4/json.html#primitive) · [FHIR R4 FHIRPath functions](https://hl7.org/fhir/R4/fhirpath.html)
+
+### Why use an existing field for the percent unit?
+
+The chart can display **6.8%** using `valueQuantity.value` and `valueQuantity.unit`. The clinic also needs software to recognize the unit. FHIR R4 defines `Quantity.code` for exactly that purpose and `Quantity.system` for the coding system that gives the code its meaning. The lab's `%^percent^UCUM` therefore fits the existing fields. Base FHIR R4 makes the unit code optional. The clinic profile requires it on every final HbA1c and fixes it to `%`, with UCUM as the required system. A custom extension would give implementers a second place to look for the same fact. [FHIR R4 Quantity field definitions](https://hl7.org/fhir/R4/datatypes-definitions.html#Quantity.code) · [Clinic Observation profile](../conformance/StructureDefinition-final-hba1c.json)
+
+For a new requirement, first compare its meaning with the definition of the standard field. If the field fits, use the profile to specify what the clinic requires. If the requirement adds information the standard fields cannot express, look for a published extension with the same meaning, an allowed location on the resource, and a compatible value type. Define a new extension only if that search leaves a gap. [FHIR R4 guidance on defining extensions](https://hl7.org/fhir/R4/defining-extensions.html)
 
 ### Expected Day 8 validator outcomes
 
@@ -39,3 +43,27 @@ Validate each complete Observation against Cedar Clinic's Final HbA1c Observatio
 ```
 
 On Day 8, save the validator output for each complete Observation. The original should have zero errors. The copy should have one error identifying the missing required `Observation.valueQuantity.code` under the clinic profile. Both inputs contain the same numeric value, so both should satisfy `hba1c-1`.
+
+## Finding the same HbA1c in a C-CDA Results Section
+
+If Cedar Clinic shared a Continuity of Care Document, a clinician could open its **Results** section and read **HbA1c 6.8% (final)**. That line belongs in the section narrative (`section/text`). LOINC `30954-2` identifies the Results Section as a whole. [C-CDA Results Section](https://hl7.org/cda/us/ccda/4.0.0/StructureDefinition-ResultsSection.html)
+
+To find the measurement in the structured data, follow `section/entry/organizer/component/observation`. The **Result Organizer** groups the results. The **Result Observation** identifies this particular test with LOINC `4548-4`. Its value element would read `<value xsi:type="PQ" value="6.8" unit="%"/>`. The `PQ` (physical quantity) type carries the number and its unit together. [Result Organizer](https://hl7.org/cda/us/ccda/4.0.0/StructureDefinition-ResultOrganizer.html) · [Result Observation](https://hl7.org/cda/us/ccda/4.0.0/StructureDefinition-ResultObservation.html)
+
+For example, give the narrative row the ID `hba1c-result`. The observation's `text/reference` can point to `#hba1c-result`. Following that link lets a reviewer check that the coded test, number, and unit agree with the line the clinician reads. [HL7 guidance on narrative linking](https://www.hl7.org/cda/us/ccda/4.0.0/supportingguidance.html)
+
+## Reading the same result from an EHR-launched SMART app
+
+Suppose a Cedar Clinic clinician opens a results viewer from the test patient's chart. In this SMART App Launch 2.2 example, the viewer needs to know which patient the clinician selected and whether it has permission to search and read that patient's Observations.
+
+1. **Open the viewer.** The EHR supplies `iss`, its FHIR base URL, and `launch`, an opaque identifier for this launch. The viewer appends `/.well-known/smart-configuration` to the base URL to discover the authorization and token endpoints. [SMART EHR launch and discovery](https://hl7.org/fhir/smart-app-launch/STU2.2/app-launch.html)
+2. **Request access.** The viewer sends back the launch identifier and requests two scopes. The `launch` scope asks for chart context. The `patient/Observation.rs` scope asks to read and search this patient's Observations. The viewer includes a random `state` value and a PKCE challenge derived from a verifier using SHA-256. The authorization server decides what to grant under the clinician's permissions and clinic policy. [SMART scopes and launch context](https://hl7.org/fhir/smart-app-launch/STU2.2/scopes-and-launch-context.html)
+3. **Identify the chart and the granted permissions.** The viewer checks that the returned `state` matches what it sent. It then sends the original verifier with the authorization code to obtain an access token. In this example the token response includes `patient` set to `patient-001` and a granted `scope` that includes `patient/Observation.rs`. If the patient context or the needed permission is missing, the viewer leaves the result undisplayed. [SMART authorization code and token exchange](https://hl7.org/fhir/smart-app-launch/STU2.2/app-launch.html)
+
+The viewer would send an HTTPS GET to the EHR's FHIR base URL with the following relative search URL. It supplies the access token in the Authorization header as a bearer credential. The patient ID comes from the token response. The code filter selects HbA1c by its LOINC system and code, and the status filter selects final results.
+
+```text
+Observation?patient=patient-001&code=http%3A%2F%2Floinc.org%7C4548-4&status=final
+```
+
+The FHIR server enforces the granted access and would return a Bundle of type `searchset` for a successful search. The project example is a `collection` Bundle that illustrates the expected match. Its `Observation/obs-a1c-001` has subject `Patient/patient-001` and value **6.8%**. [Project FHIR example](../examples/fhir-r4/expected-final-hba1c.json) · [FHIR R4 Observation search parameters](https://hl7.org/fhir/R4/observation.html#search) · [FHIR R4 Bundle types](https://hl7.org/fhir/R4/codesystem-bundle-type.html)
