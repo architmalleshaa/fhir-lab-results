@@ -44,6 +44,50 @@ Validate each complete Observation against Cedar Clinic's Final HbA1c Observatio
 
 On Day 8, save the validator output for each complete Observation. The original should have zero errors. The copy should have one error identifying the missing required `Observation.valueQuantity.code` under the clinic profile. Both inputs contain the same numeric value, so both should satisfy `hba1c-1`.
 
+#### Prepare the two inputs
+
+Start in the repository root in one Bash session with `jq` available. For the Day 8 run, use Java 17 on your path and download `validator_cli.jar` from the pinned release. The validator needs network access on its first run to cache FHIR packages. [HL7 validator release 7.0.10](https://github.com/hapifhir/org.hl7.fhir.core/releases/tag/7.0.10)
+
+```bash
+# Keep each run's inputs and evidence together in a fresh directory.
+run_dir=$(mktemp -d "./hba1c-run.XXXXXX")
+bundle=examples/fhir-r4/expected-final-hba1c.json
+profile=conformance/StructureDefinition-final-hba1c.json
+
+# Extract the complete Observation, including its patient reference.
+jq -e '.entry[].resource | select(.resourceType == "Observation" and .id == "obs-a1c-001")' \
+  "$bundle" > "$run_dir/valid.json"
+
+# Derive the second input from the first by dropping just the coded unit.
+jq 'del(.valueQuantity.code)' "$run_dir/valid.json" > "$run_dir/missing-code.json"
+
+# Expect true. Compare both complete resources after accounting for that one deletion.
+jq -se 'length == 2 and .[0].valueQuantity.code == "%" and
+  ((.[0] | del(.valueQuantity.code)) == .[1])' \
+  "$run_dir/valid.json" "$run_dir/missing-code.json"
+```
+
+#### Run the comparison on Day 8
+
+Set `validator_jar` to the downloaded file. The `-ig` option loads the local rules. The `-profile` option explicitly applies Cedar Clinic's version `0.1.0` to each input. The `-tx n/a` option disables requests to an external terminology server for this structural test.
+
+```bash
+validator_jar="$HOME/Downloads/validator_cli.jar"
+profile_target='https://example.org/cedar-clinic/fhir/StructureDefinition/final-hba1c|0.1.0'
+
+# Save a separate OperationOutcome, console log and exit code for each input.
+for case_name in valid missing-code; do
+  exit_code=0
+  java -jar "$validator_jar" "$run_dir/$case_name.json" \
+    -version 4.0.1 -ig "$profile" -profile "$profile_target" -tx n/a \
+    -output "$run_dir/$case_name.OperationOutcome.json" \
+    > "$run_dir/$case_name.log" 2>&1 || exit_code=$?
+  printf '%s\n' "$exit_code" > "$run_dir/$case_name.exit-code"
+done
+```
+
+Keep both raw `*.OperationOutcome.json` files and both logs alongside the inputs. Check the exit codes and the issues in each report. The passing case should exit successfully with zero error or fatal issues. In the missing-code report, read the error detail for the required code. The validator can spell the path `Observation.value[x].code` and locate the issue on the parent quantity because the child is absent. A missing report, an unavailable profile, or an unrelated error leaves the comparison unproven.
+
 ## Finding the same HbA1c in a C-CDA Results Section
 
 If Cedar Clinic shared a Continuity of Care Document, a clinician could open its **Results** section and read **HbA1c 6.8% (final)**. That line belongs in the section narrative (`section/text`). LOINC `30954-2` identifies the Results Section as a whole. [C-CDA Results Section](https://hl7.org/cda/us/ccda/4.0.0/StructureDefinition-ResultsSection.html)
