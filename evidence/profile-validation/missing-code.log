@@ -1,0 +1,41 @@
+FHIR Validation tool Version 7.0.10 (Git# a483447cc40f). Built 2026-12-09T05:29:31.693Z (7 days old)
+  Java:   17.0.20.1 from <java-home> on aarch64 (64bit). 4096MB available
+  Paths:  Current = <project-root>, Package Cache = <package-cache>
+  Params: hba1c-run.qRcNrk/missing-code.json -version 4.0.1 -ig conformance/StructureDefinition-final-hba1c.json -profile https://example.org/cedar-clinic/fhir/StructureDefinition/final-hba1c|0.1.0 -tx n/a -output hba1c-run.qRcNrk/missing-code.OperationOutcome.json
+  Locale: United States/US
+  Jurisdiction: United States of America
+Loading
+  Loading FHIR v4.0.1 from hl7.fhir.r4.core#4.0.1
+  Load hl7.terminology.r4#6.2.0 - 4288 resources (00:02.478)
+  Load hl7.fhir.uv.extensions.r4#5.2.0 - 759 resources (00:00.542)
+  Loaded FHIR - 8265 resources (00:00.000)
+  Terminology Cache at <terminology-cache>
+  Terminology server null - Version n/a: No Terminology Server (00:00.004)
+Error fetching https://packages2.fhir.org/packages/hl7.terminology: packages2.fhir.org
+Failed to determine latest version of package hl7.terminology from server: https://packages2.fhir.org/packages
+Error fetching https://packages.fhir.org/hl7.terminology: packages.fhir.org
+Failed to determine latest version of package hl7.terminology from server: https://packages.fhir.org
+Failed to determine latest version of package hl7.terminology from server: build.fhir.org
+Latest version of package hl7.terminology found locally is 7.5.0 - using that
+  Load hl7.terminology#7.5.0 - 4190 resources (00:17.244)
+Error fetching https://packages2.fhir.org/packages/hl7.fhir.uv.extensions: packages2.fhir.org
+Failed to determine latest version of package hl7.fhir.uv.extensions from server: https://packages2.fhir.org/packages
+Error fetching https://packages.fhir.org/hl7.fhir.uv.extensions: packages.fhir.org
+Failed to determine latest version of package hl7.fhir.uv.extensions from server: https://packages.fhir.org
+Failed to determine latest version of package hl7.fhir.uv.extensions from server: build.fhir.org
+Latest version of package hl7.fhir.uv.extensions found locally is 5.4.1 - using that
+  Load hl7.terminology.r5#7.5.0 - 4190 resources (00:08.145)
+  Load hl7.fhir.uv.extensions#5.4.1 - 885 resources (00:00.205)
+  Load conformance/StructureDefinition-final-hba1c.json - 1 resources (00:00.008)
+  Package Summary: [hl7.fhir.r4.core#4.0.1, hl7.fhir.xver-extensions#0.1.0, hl7.terminology.r4#6.2.0, hl7.fhir.uv.extensions.r4#5.2.0, hl7.terminology#7.5.0, hl7.terminology.r5#7.5.0, hl7.fhir.uv.extensions#5.4.1]
+  Get set... 
+  ...go! (00:00.287)
+Cached new session. Cache size = 1
+Sources to validate: hba1c-run.qRcNrk/missing-code.json
+Validating
+  Profiles: [https://example.org/cedar-clinic/fhir/StructureDefinition/final-hba1c|0.1.0]
+  Validate hba1c-run.qRcNrk/missing-code.json
+ 00:00.090
+Done. Times: Loading: 00:28.948, validation: 00:00.091. Memory = 567Mb
+
+Done. Times: Loading: 00:28.948, validation: 00:00.091. Max Memory = 4Gb

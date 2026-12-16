@@ -42,7 +42,20 @@ Validate each complete Observation against Cedar Clinic's Final HbA1c Observatio
 }
 ```
 
-On Day 8, save the validator output for each complete Observation. The original should have zero errors. The copy should have one error identifying the missing required `Observation.valueQuantity.code` under the clinic profile. Both inputs contain the same numeric value, so both should satisfy `hba1c-1`.
+### Day 8 validator results
+
+On December 16, 2026, HL7 validator 7.0.10 applied the clinic's `final-hba1c|0.1.0` profile to both complete FHIR R4 Observations. Both inputs contained the same patient reference, numeric value, display unit, and UCUM system. Removing the percent code was the only change.
+
+| Input | Result | Errors | Warnings | Evidence |
+| --- | --- | ---: | ---: | --- |
+| [Original 6.8% Observation](../evidence/profile-validation/valid.json) | Passed (exit 0) | 0 | 3 | [OperationOutcome](../evidence/profile-validation/valid.OperationOutcome.json) · [Console log](../evidence/profile-validation/valid.log) |
+| [Copy with the unit code removed](../evidence/profile-validation/missing-code.json) | Failed (exit 1) | 1 | 2 | [OperationOutcome](../evidence/profile-validation/missing-code.OperationOutcome.json) · [Console log](../evidence/profile-validation/missing-code.log) |
+
+The copy still displays **6.8%**. Its only error names the clinic profile and reports `Observation.value[x].code: minimum required = 1, but only found 0`. This confirms that a display unit alone cannot satisfy the clinic's coded-unit requirement.
+
+Both reports recommend adding a narrative and a performer. The original has one additional warning because the run used `-tx n/a` and the validator could not independently verify the UCUM code with a terminology service. The logs record package-registry lookup failures followed by successful loading of cached packages and the clinic profile.
+
+The linked OperationOutcome files are the validator's raw reports. In the published console logs, placeholders replace the local paths to Java, the project directory, and the two caches.
 
 #### Prepare the two inputs
 
