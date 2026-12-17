@@ -29,6 +29,8 @@ Start each row with an independent test state, except the resend, which starts i
 
 ## Review evidence
 
-The design check parsed the example JSON and compared it with fields read directly from the source message. Checks covered both identifier systems, both LOINC codings and statuses, the decimal value and UCUM unit, category codes, offset-aware timestamps, and all three relative references. Each reference resolved to exactly one entry in the collection. The six rows above specify expected behavior for later exchange tests. Evidence of actual chart writes, holds and resend handling belongs to the working demo.
+The design check parsed the example JSON and compared it with fields read directly from the source message. Checks covered both identifier systems, both LOINC codings and statuses, the decimal value and UCUM unit, category codes, offset-aware timestamps, and all three relative references. Each reference resolved to exactly one entry in the collection.
+
+All six scenarios passed in the local exchange. For LAB-01, compare `before.charts` and `after.charts`. Only `patient-001` gained records, and both match the expected FHIR resources. For LAB-03, the same records appear before and after the resend. For each LAB-02 and LAB-04 case, `after.holds` gives the reason and review team, and every chart matches its starting state. [First delivery](../../evidence/exchange/first-delivery.json) · [Resend and four holds](../../evidence/exchange/resend-and-holds.json)
 
 [Identifier mapping](identifiers.md) · [Clinical field mapping](clinical-result.md) · [Day 1 acceptance criteria](../../README.md#first-user-story-and-acceptance-criteria)

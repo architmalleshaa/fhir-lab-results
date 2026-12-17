@@ -2,7 +2,16 @@
 
 ## Business problem
 
-In this fictional U.S. clinic, staff receive reports from an external lab, look up the patient, and enter the result into the clinic's electronic health record. The clinic wants to reduce re-entry and make the result available on the correct chart.
+At fictional Cedar Clinic, staff look up a patient and re-enter each outside lab result by hand. This case study follows one final **6.8% HbA1c** from Aster Lab's HL7 v2.5.1 message to the clinic's existing test chart. The local exchange filed the result on `patient-001`, recognized a byte-for-byte resend, and routed four exceptions for review. All six acceptance scenarios passed.
+
+## Follow the 6.8% result
+
+| Question | What the case shows | Evidence |
+| --- | --- | --- |
+| Which chart should receive it? | Two test charts had the number `SYN-01042`. Only one carried that number under Cedar Clinic's identifier system. | [Acceptance criteria](#first-user-story-and-acceptance-criteria) · [Proposed BPMN diagram](docs/workflows/proposed-workflow.png) · [Patient matching rule](docs/mapping/identifiers.md) |
+| What does the clinic file? | The measurement becomes a FHIR R4 Observation. A DiagnosticReport links to it, and both records reference the matched patient. | [Source message](docs/mapping/source-message.md) · [Field mapping](docs/mapping/clinical-result.md) |
+| How is the percent unit checked? | The original Observation passed the clinic profile. Removing only `valueQuantity.code` produced one error for the missing code, even though the display unit still read `%`. | [Observation profile](conformance/StructureDefinition-final-hba1c.json) · [Validator outputs and warnings](docs/implementation-guide.md#day-8-validator-results) |
+| What actually appeared on the charts? | The first delivery added one final 6.8% result and its report. The resend added zero records. Each of the four holds recorded a reason and a review team, with zero chart writes. | [First delivery](evidence/exchange/first-delivery.json) · [Resend and four holds](evidence/exchange/resend-and-holds.json) |
 
 ## Project scope
 
@@ -67,7 +76,27 @@ The [worked example](docs/mapping/worked-example.md) follows one delivery into t
 
 ## Implementation guide
 
-The [percent-unit rule](docs/implementation-guide.md#recording-hba1c-as-a-ucum-percentage) compares two 6.8% examples and explains why the clinic requires a machine-readable UCUM code.
+The guide explains why an existing FHIR field fits the percent-unit requirement and how the clinic tested it. Two worked examples show where the same result would appear in a clinical document and how an EHR-launched viewer would request permission to read it. [Field or extension decision](docs/implementation-guide.md#why-use-an-existing-field-for-the-percent-unit) · [C-CDA Results Section](docs/implementation-guide.md#finding-the-same-hba1c-in-a-c-cda-results-section) · [SMART on FHIR launch](docs/implementation-guide.md#reading-the-same-result-from-an-ehr-launched-smart-app)
+
+## Run the local exchange
+
+From the repository root, use Python 3.10 or later in a macOS or Linux shell. The receiver uses Python's built-in SQLite library. The `chart` command reads the FHIR resources stored for a test patient. [Exchange demo](demo/exchange.py)
+
+```sh
+# Use a fresh temporary database for this run.
+demo_db="$(mktemp -d)/exchange.sqlite3"
+# Register the existing fictional patient, then read the empty chart.
+python3 demo/exchange.py --db "$demo_db" seed
+python3 demo/exchange.py --db "$demo_db" chart patient-001
+# Deliver the lab message, then read the chart again.
+python3 demo/exchange.py --db "$demo_db" receive examples/hl7v2/final-hba1c.hl7
+python3 demo/exchange.py --db "$demo_db" chart patient-001
+# Resend the same file and inspect the chart one more time.
+python3 demo/exchange.py --db "$demo_db" receive examples/hl7v2/final-hba1c.hl7
+python3 demo/exchange.py --db "$demo_db" chart patient-001
+```
+
+The chart starts as `[]`. The first delivery returns `filed` and the chart contains `Observation/obs-a1c-001` and its linked report. The second delivery returns `resend`. The final chart contains the same two records.
 
 ## First user story and acceptance criteria
 
@@ -88,4 +117,4 @@ Each scenario uses fictional test records. A patient match uses both the identif
 
 - **Clinic operations.** What evidence and approval would be required before releasing a held result in a future workflow?
 - **Lab interface team (resolved for this case).** Cedar Clinic issues the medical record number. Aster Lab returns its issuer as `CEDARCLINIC` in PID-3.4.1.
-- **Receiving system team.** How can we verify that a stored result is available under the same patient record used for the match?
+- **Receiving system team (verified in the demo).** The chart read returned the Observation and linked report under `patient-001`. Both resources reference that patient, and the two comparison charts stayed empty. [Before-and-after chart evidence](evidence/exchange/first-delivery.json)

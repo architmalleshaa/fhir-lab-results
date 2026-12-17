@@ -20,4 +20,4 @@ The two LAB-04 scenarios share a workflow path and record different reasons. The
 - Validated both editable models against the OMG BPMN 2.0.2 XML schema and confirmed that both previews render. [Official BPMN schema files](https://www.omg.org/spec/BPMN/machine-readable)
 - Checked that both lab messages cross from the lab pool to the clinic pool and that every drawn flow connects to a defined model element.
 - Traced both current paths and all five proposed paths to their expected endings. Each proposed path reaches the intended chart outcome or review queue.
-- Implementation tests will use fictional inbound messages and compare the chart and hold records before and after processing.
+- The exchange tests compared chart and hold records before and after all six deliveries. Only the valid first delivery added a result. Each hold recorded the reason and the team responsible for review. [First delivery](../../evidence/exchange/first-delivery.json) · [Resend and four holds](../../evidence/exchange/resend-and-holds.json)
